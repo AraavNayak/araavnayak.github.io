@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Motivation for Data Engineering</title>
+<link href="https://fonts.googleapis.com/css2?family=Söhne:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="meta">November 20, 2026 <span>Data Engineering</span> <span>Data Systems</span></div>
+  <h1>A Motivation for<br>Data Engineering</h1>
+  <p>A high level overview.</p>
+  <p class="byline">By: Araav Nayak</p>
+</header>
+
+<div class="bar">
+  <button class="play" id="play"><i>▶</i><span>Listen to article</span></button>
+  <span class="time">11 min read</span>
+  <button class="share" id="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg> <span>Share</span></button>
+</div>
+
+<div class="layout">
+  <nav aria-label="On this page">
+    <a href="#where-the-data-comes-from">Where the Data Comes From</a>
+    <a href="#what-happens-after-the-order-is-saved">What Happens After the Order is saved</a>
+    <a href="#moving-the-data-etl-vs-elt-vs-etlt">Moving the data: ETL vs. ELT vs ETLT</a>
+    <a href="#data-storage-solutions">Data storage solutions</a>
+    <a href="#compute">Compute</a>
+    <a href="#databases-briefly">Databases (briefly)</a>
+    <a href="#data-preparation-cleaning-entity-resolution-modeling-choices">Data Preparation (cleaning, entity resolution, modeling choices)</a>
+    <a href="#zooming-out">Zooming out</a>
+    <a href="#sources-referenced">Sources referenced</a>
+  </nav>
+
+  <article>
+    <section class="summary">
+      <h2>Summary</h2>
+      <div>
+        <p>This article illustrates the process and design decisions involved in data engineering by trace a single purchase on a shopping site.</p>
+      </div>
+    </section>
+
+<br>
+<p>The conventional view of a data scientist is that they work with a rectangular, clean, csv file on their laptop. There’s actually a lot that happens to get data to this point, which is the core work of data engineering.
+
+To illustrate the process and design decisions involved, let’s trace a single purchase on a shopping site.</p>
+
+<h2 id="where-the-data-comes-from">Where the Data Comes From</h2>
+<p>When you click “Place order” on a shopping website, your browser sends the details of the purchase to the site’s backend via a HTTPS request. The backend then records the purchase in a relational database (like Postgres or MySQL).</p>
+<p>In addition, the backend’s servers might write logs as it handles the request, like ‘order created’ or ‘payment failed’. Any tracking code on the website would send clickstream events, which are records of the user’s behaviour like viewing a product, adding it to the cart, and clicking “Buy”. The clickstream events would then be sent to an analytics service like Google Analytics.</p>
+<p>So in essence, a single click could create three kinds of raw data: a transaction, logs, and clickstream.</p>
+<p class="subnote"><i>Note: Postgres, MySQL, Microsoft SQL Server, and Oracle Database are examples of OLTP databases. OLTP refers to Online Transaction Processing, which are databases that are designed for handling thousands of tiny transactions per second efficiently. Will discuss this shortly.</i></p>
+
+
+
+<h2 id="what-happens-after-the-order-is-saved">What Happens After the Order is saved</h2>
+<p>After saving the order to Postgres, multiple downstream services will need to do their job to fulfill the request. One of these tasks will be sending a confirmation email. Others might include:
+<ul>
+<li>Fulfillment: telling the warehouse to pick up and pack the requested item</li>
+<li>Inventory: updating the item stock counts, and potentially trigger a restock order if the item is running low</li>
+<li>Recommendations: updating product recommendations to the user</li>
+<li>Analytics: saving a copy of the transaction for business analytics (OLAP)</li>
+</ul>
+So after the browser sends the transaction details to the backend, the backend will convey a status update to a Data Flow tool. This could take the form of a message (eg. 'Order123 was placed') published to a message queue (eg. RabbitMQ, Amazon SQS), after which each worker (downstream service)
+
+Another Data Flow tool
+
+or event stream (Kafka) so that other services can independently react to it and do their job.
+[event streams vs message queues....]
+
+
+The benefit to using a queue as opposed to directly calling the service is decoupling, so even if one service is down or slow, its message will remain in the queue. This guarantees that services will get to each message even when traffic is high.</p>
+
+
+
+
+
+
+<h2 id="moving-the-data-etl-vs-elt-vs-etlt">Moving the data: ETL vs. ELT vs ETLT</h2>
+<p>After the user’s click, we have raw data that is scattered in three different places (Postgres database, server files, third party analytics service).</p>
+<p>For customers, this is fine as they only need the service to process their transaction requests via OLTP. But the business will want to analyze all its historical data, like for example, analyze yearly trends in customer interests or perform roll-up or drill-down operations to identify successful product categories.</p>
+<p>For large-scale analysis on millions of rows, OLTP databases like Postgres will fall short and result in very high latency and inefficiency. This is why businesses will want to use OLAP* databases — these are optimized for processing and analyzing billions of rows (often to the magnitude of terabytes or even petabytes of data). OLAP databases include Amazon Redshift, Google BigQuery, and Snowflake.</p>
+<p>So the business will want to centralize the raw data (transactions, clickstream, logs) into one data store, as this will allow them to answer questions that involve all three kinds of data, like for example ‘which users viewed these shoes, purchased them, and resulted in a successful payment?’.</p>
+<p>To achieve this we will need to move data to a data storage solution (eg. data lake, data warehouse), and our choice of how to move it depends on a couple of factors, including: the structure of the data (how messy/varied it is), whether we know how we’re going to use the data, and where the processing would be cheaper.</p>
+<p>Every pipeline has the same three steps. Extract pulls the data from its sources, Transform cleans and reshapes it, and Load writes it into the store. ETL, ELT, and ETLT are three ways to order those steps.</p>
+<!-- Add your image here: <img src="image.png" alt="Describe the image"> -->
+<p>In ETL (Extract Transform Load), the data is transformed <em>before</em> it is loaded, so the destination only holds the clean, schema-conforming data. ETL is ideal when the data is already mostly structured, the desired schema is known, or sensitive fields must be cleaned before the data is stored. Conventionally, data warehouses hold structured data (data with a fixed schema).</p>
+<p>In ELT (Extract, Load, Transform), raw data is loaded first and transformed later inside the storage system. ELT is preferred in scenarios when we want to load data in quickly and transform it later, or we aren’t sure how we would use the data. ELT involves storing data in data lakes (Amazon S3, Google Cloud Storage, OCI), where schema isn’t enforced and storage is cheap. The cheap storage offered by data lakes lets us keep everything raw and decide how to transform it later.</p>
+<p>Another process is ETLT, which is a hybrid between ETL and ELT and offers flexibility for when to perform transformations. The core idea is to initially apply a light transformation before loading, and do the bulk of the transformation work after the data lands in storage. For example, the pipeline might mask customer details before loading, then do the heavier joins and reshaping inside the store.</p>
+<p>Going back to the three kinds of data on the user’s purchase (transaction, logs, clickstream), we will want to use separate pipelines for each data source.</p>
+<ul>
+<li>For the transaction, we can choose ETL since the schema is already known, or ETLT if we want to mask PII before loading in the data.</li>
+<li>The server logs in backend files will be high-volume, messy, and semi-structured text, so it would be optimal to load them raw and cheaply into object storage via ELT and process them only when needed.</li>
+<li>The clickstream events (clicks, views, times, etc) can get modified as product teams add new tracking attributes to record other kinds of UI interactions, so the schema isn’t predefined. This means that ELT would be ideal, or rather ETLT if we want to mask user IDs and IP addresses beforehand.</li>
+</ul>
+<p class="note">*OLAP databases are more efficient than OLTP for large-scale analytical queries because they store data by column instead of by row — this is referred to as columnar format. As a result, queries that aggregate features over millions of rows only need to read the specific columns required for the calculation, rather than fetching entire rows with unnecessary attributes. A popular columnar format is Apache Parquet.</p>
+<h2 id="data-storage-solutions">Data storage solutions</h2>
+<p>Your choice of data storage solution depends on how structured the data is as well as how you plan on using it.</p>
+<p><strong>Data warehouses</strong> such as Snowflake or Google’s BigQuery are databases tuned for analysis over large, structured data. This is the natural destination in an ETL pipeline. Warehouses tend to be more expensive than data lakes because they enforce schemas and optimize for fast SQL analytics. Naturally, data warehouses tend to overlap with OLAP databases.</p>
+<p><strong>Data lakes</strong> store raw files cheaply, usually in object storage like S3, with no schema enforced up front. This is the natural destination in an ELT pipeline.</p>
+<p><strong>Lakehouses</strong>, popularized by Databricks, combine the benefits of data lakes and data warehouses. Instead of businesses having to keep raw and structured data in separate systems, lakehouses add warehouse-style tables and ACID transactions directly on top of the low-cost lake storage.</p>
+<p>In our example, the transaction would get logged in a data warehouse, and the server logs and clickstream events would get logged in a data lake.</p>
+<p class="note">*An older framework for data storage is Apache’s Hadoop Distributed File System (HDFS) which, before cloud solutions like S3 and GCP, was the go-to for storing massive amounts of raw unstructured and semistructured files across thousands of separate on-premise servers.</p>
+<h2 id="compute">Compute</h2>
+<p>Now that the data has landed in storage, something has to do the actual transformation work, and that takes computing power. The right engine depends on how much data there is, where it lives, and how fresh the results need to be.</p>
+<p>A key design choice is how often the work runs. In batch processing, data is collected over a period and processed together on a schedule, like a nightly job that loads the day’s orders into the data warehouse. In stream processing, each event is handled as it arrives, so an order can show up in analysis within seconds. Batch is simpler and cheaper, while streaming gives fresher data at the cost of more complexity. Event streams like the Kafka example from earlier are what typically feed streaming pipelines.</p>
+<p>For the logs and clickstream in our data lake, the volume can be too large for a single machine. To address this, Apache Spark is a distributed processing engine that splits the work across a cluster of machines and runs it in parallel, which lets it clean and reshape terabytes of semi-structured data. It supports both batch and streaming workloads.</p>
+<p>For transformations that happen inside the warehouse after loading (the T in ELT, or the second T in ETLT), a common choice is dbt. It only handles the transform step: you write SQL that describes how to turn raw tables into clean ones, and dbt runs it inside the warehouse. It doesn’t extract or load anything itself.</p>
+<!-- Add your image here: <img src="image.png" alt="Describe the image"> -->
+<p>In our example, a nightly batch job might use Spark to parse the day’s logs and clickstream from the lake, while dbt builds clean order tables inside the warehouse. Both produce the cleaned data that the next step builds on.</p>
+<h2 id="databases-briefly">Databases (briefly)</h2>
+<p>There are different types of databases that are optimized for various types of data. Relational databases like PostgreSQL organize data into tables with a fixed schema that can be queried with SQL, which is ideal for structured records like transactions like in our case.</p>
+<p>NoSQL (Not only SQL) is an umbrella term for databases that accommodate flexible schemas. Fun fact, this emerged in a NoSQL movement in the 2000s in which developers sought alternatives to Oracle and MySQL relational databases (dominant at the time) due to the enforcement of structured data and scaling limits. This occurred right as websites like Facebook, Twitter, and Amazon were growing faster than traditional databases could handle. NoSQL inspired flexible methods for storing semistructured and unstructured data, and distributing it across thousands of servers.</p>
+<p>A shopping site typically uses several different types of databases in addition to RDBMS.</p>
+<p>For instance, the store could use a document database like MongoDB for a product catalog where products have different attributes (eg. a shoe and laptop). A key-value store like Redis or DynamoDB could be used for ultra-fast data lookups, like holding a shopper’s live cart before they check out. And a vector or graph database can model relationships between products and power recommendations for items similar to the purchased one.</p>
+<h2 id="data-preparation-cleaning-entity-resolution-modeling-choices">Data Preparation (cleaning, entity resolution, modeling choices)</h2>
+<p>The data is now centralized, but it isn’t ready for analysis. Raw data from three different systems is messy, and this last stage is necessarily for it to becomethe clean, rectangular table from the start of this article. This includes data cleaning, entity resolution, and modeling.</p>
+<p><strong>Cleaning</strong> means removing duplicates, deciding how to handle missing values, standardizing formats, and filtering out invalid records. It’s also where we check data quality: did the data arrive on time, is it complete, and does it match the format we expect?</p>
+<p><strong>Entity resolution</strong> figures out when records from different sources refer to the same real-world thing. For instance, our earlier question (which users viewed the shoes, purchased them, and had a successful payment?) only works if we can connect the same person across the transaction table, the clickstream, and the logs. But the clickstream might identify a visitor by a browser cookie before they log in, the transaction by a customer ID, and the logs by a session ID or IP address. A customer who shops on both a phone and a laptop, or who has two accounts with slightly different emails, can look like two different people. Entity resolution matches these records (“entities”), using keys when they existand fuzzier rules, like similarity in names/emails, where they don’t. For a shopping site, entity resolution could also be used to resolve minor variations in a product’s spelling like “Trail Runner 2” and “TrailRunner 2.0” to the same entity.</p>
+<!-- Add your image here: <img src="image.png" alt="Describe the image"> -->
+<p><strong>Structuring and Modeling choices</strong> decide what form the data takes as it moves toward analysis. In the warehouse, our purchase is a row in a relational table. A data scientist then usually pulls a slice of it into a dataframe (like a pandas DataFrame), which is also a table, but with ordered, labeled rows and columns, a type for each column, and the ability to flip rows and columns. That makes it convenient for exploring and reshaping data. However, most machine learning models expect a matrix: a grid of numbers, all of the same type, where categories like shoe type have been converted to numbers (via One hot encoding). Each form has an advantage: relational tables scale to very large data, dataframes are convenient for analysis, and matrices are fast for the math that models need, and the key idea is that the data is reshaped to fit the job at each stage.</p>
+<p>At the end of all this, our single click is one clean row in a table, joined with the customer, product, and browsing history behind it. This is the rectangular file a data scientist opens on their laptop at the start of the article, and what machine learning models are trained on. That is the core work of data engineering: everything between the click and the CSV.</p>
+<h2 id="zooming-out">Zooming out</h2>
+<p>In our example we looked at straightforward data sources (transactions, log files, clickstream analytics), however data can originate from a variety of other sources, including SaaS APIs, third party vendors, sensors/telemetry streams, or batch exports. External data sources often introduce challenges like inconsistent schemas, upstream breaking changes, hardware failures, and more</p>
+<p>A lot of a data engineer’s work involves ensuring the pipelines themselves are functional. Infrastructure monitoring services like Prometheus, Datadog and Dynatrace are used to track the health of the machines, like CPU, memory, and disk space. Application monitoring tools (eg. Sentry) ensures the software applications are performant, which in practice means checking for any crashes, exceptions, and latency bottlenecks. Data monitoring checks the data to ensure that it is arriving on time, complete, and in the expected format (eg. dbt tests).</p>
+<p>The Extract Transform and Load stages are also less straightforward and linear in practice. Generally, multiple jobs are run by an orchestrator like Airflow, and a lot of effort goes into keeping it reliable. Jobs may fail, so they need automatic retries, which means they should be idempotent (ie. running the same job twice shouldn’t create duplicate orders). When the logic changes or a bug is fixed, engineers backfill by reprocessing historical data. And cleaning isn’t a single final step, since checks and fixes happen at several points along the way.</p>
+<h2 id="sources-referenced">Sources referenced</h2>
+<ul>
+<li><a href="https://www.ibm.com/think/topics/relational-databases">https://www.ibm.com/think/topics/relational-databases</a></li>
+<li><a href="https://www.databricks.com/blog/what-is-a-transactional-database">https://www.databricks.com/blog/what-is-a-transactional-database</a></li>
+<li><a href="https://aws.amazon.com/compare/the-difference-between-relational-and-non-relational-databases/">https://aws.amazon.com/compare/the-difference-between-relational-and-non-relational-databases/</a></li>
+<li><a href="https://cloud.google.com/learn/what-is-a-relational-database">https://cloud.google.com/learn/what-is-a-relational-database</a></li>
+<li><a href="https://www.databricks.com/blog/what-is-oltp">https://www.databricks.com/blog/what-is-oltp</a></li>
+<li><a href="https://www.databricks.com/blog/what-is-parquet">https://www.databricks.com/blog/what-is-parquet</a></li>
+<li><a href="https://data101.org/fa26/">https://data101.org/fa26/</a></li>
+</ul>
+  </article>
+</div>
+
+<script>
+// Highlight the current section in the sidebar
+const links = [...document.querySelectorAll('nav a')];
+function spy() {
+  let current = links[0];
+  links.forEach(a => {
+    if (document.querySelector(a.hash).getBoundingClientRect().top < innerHeight / 3) current = a;
+  });
+  if (innerHeight + scrollY >= document.body.scrollHeight - 2) current = links.at(-1);
+  links.forEach(a => a.classList.toggle('active', a === current));
+}
+addEventListener('scroll', spy, { passive: true });
+spy();
+
+// Read the article aloud
+const play = document.getElementById('play');
+const [icon, label] = play.children;
+const reset = () => { icon.textContent = '▶'; label.textContent = 'Listen to article'; };
+play.onclick = () => {
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); reset(); return; }
+  const blocks = document.querySelectorAll('article h2, article p, article li');
+  blocks.forEach((block, i) => {
+    const speech = new SpeechSynthesisUtterance(block.textContent);
+    if (i === blocks.length - 1) speech.onend = reset;
+    speechSynthesis.speak(speech);
+  });
+  icon.textContent = '■';
+  label.textContent = 'Stop listening';
+};
+
+// Copy the page link
+document.getElementById('share').onclick = async e => {
+  const text = e.currentTarget.querySelector('span');
+  try { await navigator.clipboard.writeText(location.href); text.textContent = 'Link copied'; }
+  catch { text.textContent = 'Copy from the address bar'; }
+};
+</script>
+</body>
+</html>

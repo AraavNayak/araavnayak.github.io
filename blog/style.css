@@ -1,0 +1,69 @@
+:root{--bg:#000;--text:#fff;--muted:#999;--card:#1f1f1f;--line:#2e2e2e}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.65 Inter,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+
+header,.bar{width:min(615px,100% - 40px);margin-inline:auto}
+header{text-align:center;padding:76px 0 76px}
+.meta{display:flex;justify-content:center;gap:16px;font-size:14px}
+.meta span{color:var(--muted)}
+h1{font-size:clamp(38px,6vw,62px);font-weight:400;line-height:1.08;letter-spacing:-.025em;margin:32px 0 24px}
+.byline{font-size:13px;margin-top:22px}
+
+.bar{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:16px 0 64px;font-size:13px}
+button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center;gap:10px}
+.play i{width:30px;height:30px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-style:normal;font-size:9px}
+.time{border-left:1px solid var(--line);padding-left:12px}
+.share{margin-left:auto}
+
+.layout{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,615px) minmax(190px,1fr);padding-bottom:120px}
+nav{position:sticky;top:24px;align-self:start;padding:6px 16px 0 6px;max-width:220px}
+nav a{display:block;color:var(--muted);text-decoration:none;font-size:13px;line-height:1.3;margin-bottom:15px;transition:color .2s}
+nav a:hover,nav a.active{color:var(--text)}
+
+.summary{background:var(--card);border-radius:8px}
+.summary h2{margin:0;padding:12px 18px;font-size:18px;border-bottom:1px solid var(--line)}
+.summary div{padding:22px}
+.summary p{font-style:italic;font-size:15px}
+article h2{font-size:26px;font-weight:500;line-height:1.25;letter-spacing:-.01em;margin:56px 0 18px;scroll-margin-top:24px}
+p+p{margin-top:20px}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+/* sizing matched to the reference */
+header,.bar{width:min(675px,100% - 40px)}
+header{padding-top:66px}
+h1{font-size:clamp(36px,10vw,66px)}
+header p{padding-inline:4px}
+.byline{font-size:14px}
+.bar{font-size:14px;padding-bottom:72px}
+.play i{width:32px;height:32px;flex:none}
+.share svg{width:16px;height:16px}
+.layout{grid-template-columns:minmax(200px,1fr) minmax(0,675px) minmax(200px,1fr)}
+nav{padding:8px 16px 0 26px;max-width:260px}
+.summary h2{padding:14px 24px;font-size:20px}
+.summary div{padding:24px}
+.summary p{font-size:16px;line-height:1.55}
+
+/* tablets and phones: bookmarks become a swipeable top bar */
+@media(max-width:1100px){
+  .layout{display:block;width:min(675px,100% - 40px);margin-inline:auto}
+  nav{top:0;z-index:1;display:flex;gap:22px;overflow-x:auto;max-width:none;margin-bottom:24px;padding:calc(14px + env(safe-area-inset-top)) 0 12px;background:var(--bg);border-bottom:1px solid var(--line);scrollbar-width:none}
+  nav a{margin:0;white-space:nowrap;font-size:14px}
+  article h2{scroll-margin-top:72px}
+}
+@media(max-width:600px){
+  header{padding:40px 0 48px}
+  h1{margin:24px 0 18px;line-height:1.1}
+  h1 br{display:none}
+  .bar{padding-bottom:32px;gap:10px}
+  .summary h2{padding:12px 18px;font-size:18px}
+  .summary div{padding:18px}
+  article h2{font-size:23px;margin-top:44px}
+}
+
+
+
+.subnote {
+  color: var(--muted);
+}

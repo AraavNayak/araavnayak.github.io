@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your post title</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="meta">December 22, 2026 <span>Notes</span> <span>Design</span></div>
+  <h1>Your blog post<br>title goes here</h1>
+  <p>A one-line description of what this post is about.</p>
+  <p class="byline">By: Your Name</p>
+</header>
+
+<div class="bar">
+  <button class="play" id="play"><i>▶</i><span>Listen to article</span></button>
+  <span class="time">2 min</span>
+  <button class="share" id="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg> <span>Share</span></button>
+</div>
+
+<div class="layout">
+  <nav aria-label="On this page">
+    <a href="#start">Where it started</a>
+    <a href="#learned">What I learned</a>
+    <a href="#conclusion">Conclusion</a>
+  </nav>
+
+  <article>
+    <section class="summary">
+      <h2>Summary</h2>
+      <div>
+        <p>Give readers the short version of your post here, in two or three sentences.</p>
+        <p>Add a second paragraph with <strong>a key idea in bold</strong> if you need one.</p>
+      </div>
+    </section>
+
+    <h2 id="start">Where it started</h2>
+    <p>Write your opening section here. Describe the question, problem, or moment that made you want to write this.</p>
+    <p>Keep paragraphs short so they are comfortable to read on a dark background.</p>
+
+    <h2 id="learned">What I learned</h2>
+    <p>Share the main part of your story here.</p>
+    <p>Add as many sections as you like. Give each heading an id and add a matching link in the sidebar.</p>
+
+    <h2 id="conclusion">Conclusion</h2>
+    <p>Wrap up with the one thing you want readers to remember.</p>
+  </article>
+</div>
+
+<script>
+// Highlight the current section in the sidebar
+const links = [...document.querySelectorAll('nav a')];
+function spy() {
+  let current = links[0];
+  links.forEach(a => {
+    if (document.querySelector(a.hash).getBoundingClientRect().top < innerHeight / 3) current = a;
+  });
+  if (innerHeight + scrollY >= document.body.scrollHeight - 2) current = links.at(-1);
+  links.forEach(a => a.classList.toggle('active', a === current));
+}
+addEventListener('scroll', spy, { passive: true });
+spy();
+
+// Read the article aloud
+const play = document.getElementById('play');
+const [icon, label] = play.children;
+const reset = () => { icon.textContent = '▶'; label.textContent = 'Listen to article'; };
+play.onclick = () => {
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); reset(); return; }
+  const speech = new SpeechSynthesisUtterance(document.querySelector('article').innerText);
+  speech.onend = reset;
+  speechSynthesis.speak(speech);
+  icon.textContent = '■';
+  label.textContent = 'Stop listening';
+};
+
+// Copy the page link
+document.getElementById('share').onclick = async e => {
+  const text = e.currentTarget.querySelector('span');
+  try { await navigator.clipboard.writeText(location.href); text.textContent = 'Link copied'; }
+  catch { text.textContent = 'Copy from the address bar'; }
+};
+</script>
+</body>
+</html>
