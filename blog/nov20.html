@@ -44,19 +44,22 @@
     </section>
 
 <br>
-<p>The conventional view of a data scientist is that they work with a rectangular, clean, csv file on their laptop. There’s actually a lot that happens to get data to this point, which is the core work of data engineering.
 
-To illustrate the process and design decisions involved, let’s trace a single purchase on a shopping site.</p>
+<p>The conventional view of a data scientist is that they work with a rectangular, clean, csv file on their laptop. There’s actually a lot that happens to get data to this point, which is the core work of data engineering.
+Data engineering is not simply about molding one piece of data. As we'll see, as it directly relates to system design, and influences the reliability, scalability, and latency of complex applications.</p>
+<p></p>
+<p>To illustrate the overall flow and design decisions involved, let's trace what happens after a single purchase on a shopping site.</p>
 
 <h2 id="where-the-data-comes-from">Where the Data Comes From</h2>
 <p>When you click “Place order” on a shopping website, your browser sends the details of the purchase to the site’s backend via a HTTPS request. The backend then records the purchase in a relational database (like Postgres or MySQL).</p>
-<p>In addition, the backend’s servers might write logs as it handles the request, like ‘order created’ or ‘payment failed’. Any tracking code on the website would send clickstream events, which are records of the user’s behaviour like viewing a product, adding it to the cart, and clicking “Buy”. The clickstream events would then be sent to an analytics service like Google Analytics.</p>
+<p>In addition, the backend’s servers might write logs as it handles the request, like ‘order created’ or ‘payment failed’. Any tracking code on the website would send clickstream events, which are records of
+   the user’s behaviour like viewing a product, adding it to the cart, and clicking “Buy”.
+   The clickstream events would then be sent to an analytics service like Google Analytics.</p>
 <p>So in essence, a single click could create three kinds of raw data: a transaction, logs, and clickstream.</p>
 <p class="subnote"><i>Note: Postgres, MySQL, Microsoft SQL Server, and Oracle Database are examples of OLTP databases. OLTP refers to Online Transaction Processing, which are databases that are designed for handling thousands of tiny transactions per second efficiently. Will discuss this shortly.</i></p>
 
 
-
-<h2 id="what-happens-after-the-order-is-saved">What Happens After the Order is saved</h2>
+<h2 id="what-happens-after-the-order-is-saved">What Happens After the Order is saved (Event Driven Architecture)</h2>
 <p>After saving the order to Postgres, multiple downstream services will need to do their job to fulfill the request. One of these tasks will be sending a confirmation email. Others might include:
 <ul>
 <li>Fulfillment: telling the warehouse to pick up and pack the requested item</li>
@@ -64,16 +67,19 @@ To illustrate the process and design decisions involved, let’s trace a single 
 <li>Recommendations: updating product recommendations to the user</li>
 <li>Analytics: saving a copy of the transaction for business analytics (OLAP)</li>
 </ul>
-So after the browser sends the transaction details to the backend, the backend will convey a status update to a Data Flow tool. This could take the form of a message (eg. 'Order123 was placed') published to a message queue (eg. RabbitMQ, Amazon SQS), after which each worker (downstream service)
+So after the browser sends the transaction details to the backend, the backend will need to hand off data reliably with downstream services. Two popular models are message queues and Pub Sub, which both allow for decoupled microservice architectures.
+<p></p>
+In a message queue like RabbitMQ or Amazon SQS, the producer (backend in this case) would append a message (eg. 'Order123 was placed') to a message queue, after which a consumer (downstream service)
+reads it and remove the message from the queue. MQ's do not store a copy or trace of prior messages. This flow is a one-to-one, meaning that each message can only be used by one consumer, which makes this ideal
+for scenarios in which tasks would need to get processed sequentially by multiple different services, and also for parallel processing involving multiple identical service nodes.
+<p></p>
+A Pub Sub AKA event streaming model, like Kafka or Amazon Kinesis, is similar in that a producer will send a message. However, the producer sends this message to all its "subscribers", which could
+be any number of downstream tasks. This also has a durable log storage; every event is written permanently to disk. Once the subscribers acknowledge the message, it stays in the stream for a configured retention period (eg. 7 days) after which it is deleted. 
+The downside with event streaming is that it introduces additional overhead complexity, and it requires each service to keep track of their read position.
 
-Another Data Flow tool
-
-or event stream (Kafka) so that other services can independently react to it and do their job.
-[event streams vs message queues....]
 
 
-The benefit to using a queue as opposed to directly calling the service is decoupling, so even if one service is down or slow, its message will remain in the queue. This guarantees that services will get to each message even when traffic is high.</p>
-
+</p>
 
 
 

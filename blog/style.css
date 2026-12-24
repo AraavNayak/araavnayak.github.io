@@ -67,3 +67,17 @@ nav{padding:8px 16px 0 26px;max-width:260px}
 .subnote {
   color: var(--muted);
 }
+
+
+article ul {
+  margin: 20px 0;
+  padding-left: 22px;
+}
+
+article li {
+  margin-bottom: 8px;
+}
+
+article ul + p {
+  margin-top: 20px;
+}
